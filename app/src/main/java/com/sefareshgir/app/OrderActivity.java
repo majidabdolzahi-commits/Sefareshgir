@@ -707,87 +707,80 @@ public class OrderActivity extends Activity {
 
     private void saveOrder() {
 
-        if (cart.isEmpty()) {
+    if (cart.isEmpty()) {
+        toast("سبد سفارش خالی است");
+        return;
+    }
 
-            toast("سبد سفارش خالی است");
-            return;
-        }
-
-        String paidText = paidField.getText().toString().trim();
+    String paidText = paidField.getText().toString().trim();
 
     long paid = 0;
 
-        if (!paidText.isEmpty()) {
-
-            try {
-
-                paid = Long.parseLong(paidText);
-
-            } catch (Exception e) {
-
-                toast("مبلغ پرداختی معتبر نیست");
-                return;
-            }
-        }
-
-        if (paid < 0 || paid > total) {
-
+    if (!paidText.isEmpty()) {
+        try {
+            paid = Long.parseLong(paidText);
+        } catch (Exception e) {
             toast("مبلغ پرداختی معتبر نیست");
             return;
         }
-
-        int customerPosition =
-                customerSpinner.getSelectedItemPosition();
-
-        long customerId = 0;
-
-        if (customerPosition >= 0 &&
-                customerPosition < customerIds.size()) {
-
-            customerId = customerIds.get(customerPosition);
-        }
-final long finalPaid = paid;
-        new AlertDialog.Builder(this)
-                .setTitle("ثبت سفارش")
-                .setMessage(
-                        "مبلغ کل: " + money(total) +
-                        " ریال\nمبلغ پرداختی: " +
-                        money(finalPaid) +
-                        " ریال\n\nآیا سفارش ثبت شود؟"
-                )
-                .setPositiveButton("ثبت نهایی", (dialog, which) -> {
-                    
-long orderId = db.createOrder(
-        finalCustomerId,
-        cart,
-        finalPaid
-);
-                    
-        final long finalCustomerId = customerId;
-                    
-                        new AlertDialog.Builder(this)
-                                .setTitle("ثبت موفق")
-                                .setMessage(
-                                        "سفارش با موفقیت ثبت شد.\n" +
-                                        "شماره سفارش: " + orderId
-                                )
-                                .setPositiveButton(
-                                        "باشه",
-                                        (d, w) -> finish()
-                                )
-                                .show();
-
-                    } else {
-
-                        toast(
-                                "ثبت سفارش انجام نشد. موجودی کالا را بررسی کنید."
-                        );
-                    }
-                })
-                .setNegativeButton("انصراف", null)
-                .show();
     }
 
+    if (paid < 0 || paid > total) {
+        toast("مبلغ پرداختی معتبر نیست");
+        return;
+    }
+
+    int customerPosition =
+            customerSpinner.getSelectedItemPosition();
+
+    long customerId = 0;
+
+    if (customerPosition >= 0 &&
+            customerPosition < customerIds.size()) {
+        customerId = customerIds.get(customerPosition);
+    }
+
+    final long finalPaid = paid;
+    final long finalCustomerId = customerId;
+
+    new AlertDialog.Builder(this)
+            .setTitle("ثبت سفارش")
+            .setMessage(
+                    "مبلغ کل: " + money(finalPaid) +
+                    " ریال\nمبلغ پرداختی: " +
+                    money(finalPaid) +
+                    " ریال\n\nآیا سفارش ثبت شود؟"
+            )
+            .setPositiveButton("ثبت نهایی", (dialog, which) -> {
+
+                long orderId = db.createOrder(
+                        finalCustomerId,
+                        cart,
+                        finalPaid
+                );
+
+                if (orderId > 0) {
+
+                    new AlertDialog.Builder(this)
+                            .setTitle("ثبت موفق")
+                            .setMessage(
+                                    "سفارش با موفقیت ثبت شد.\n" +
+                                    "شماره سفارش: " + orderId
+                            )
+                            .setPositiveButton(
+                                    "باشه",
+                                    (d, w) -> finish()
+                            )
+                            .show();
+
+                } else {
+
+                    toast("ثبت سفارش انجام نشد. موجودی کالا را بررسی کنید.");
+                }
+            })
+            .setNegativeButton("انصراف", null)
+            .show();
+    }
     private void toast(String message) {
 
         Toast.makeText(
