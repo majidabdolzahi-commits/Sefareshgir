@@ -59,7 +59,7 @@
             android:id="@+id/priceView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="قیمت فروش هر عدد: ۰ ریال"
+            android:text="قیمت هر واحد: ۰ ریال"
             android:textSize="14sp"
             android:textColor="#075B43"
             android:padding="12dp"/>
