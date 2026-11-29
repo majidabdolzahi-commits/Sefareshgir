@@ -715,7 +715,7 @@ public class OrderActivity extends Activity {
 
         String paidText = paidField.getText().toString().trim();
 
-        long paid = 0;
+    long paid = 0;
 
         if (!paidText.isEmpty()) {
 
@@ -746,22 +746,22 @@ public class OrderActivity extends Activity {
 
             customerId = customerIds.get(customerPosition);
         }
-
+final long finalPaid = paid;
         new AlertDialog.Builder(this)
                 .setTitle("ثبت سفارش")
                 .setMessage(
                         "مبلغ کل: " + money(total) +
                         " ریال\nمبلغ پرداختی: " +
-                        money(paid) +
+                        money(finalpaid) +
                         " ریال\n\nآیا سفارش ثبت شود؟"
                 )
                 .setPositiveButton("ثبت نهایی", (dialog, which) -> {
 
                     long orderId = db.createOrder(
-                            customerId,
-                            cart,
-                            paid
-                    );
+        customerId,
+        cart,
+        finalPaid
+);
 
                     if (orderId > 0) {
 
