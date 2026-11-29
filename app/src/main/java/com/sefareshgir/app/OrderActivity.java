@@ -756,15 +756,15 @@ final long finalPaid = paid;
                         " ریال\n\nآیا سفارش ثبت شود؟"
                 )
                 .setPositiveButton("ثبت نهایی", (dialog, which) -> {
-
-                    long orderId = db.createOrder(
-        customerId,
+                    
+long orderId = db.createOrder(
+        finalCustomerId,
         cart,
         finalPaid
 );
-
-                    if (orderId > 0) {
-
+                    
+        final long finalCustomerId = customerId;
+                    
                         new AlertDialog.Builder(this)
                                 .setTitle("ثبت موفق")
                                 .setMessage(
