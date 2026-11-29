@@ -752,7 +752,7 @@ final long finalPaid = paid;
                 .setMessage(
                         "مبلغ کل: " + money(total) +
                         " ریال\nمبلغ پرداختی: " +
-                        money(finalpaid) +
+                        money(finalPaid) +
                         " ریال\n\nآیا سفارش ثبت شود؟"
                 )
                 .setPositiveButton("ثبت نهایی", (dialog, which) -> {
