@@ -4,14 +4,49 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.*;
+
 import android.database.Cursor;
 
-public class PaymentActivity extends Activity {
+import java.util.ArrayList;
+import java.util.Locale;
+
+public class OrderActivity extends Activity {
 
     private Database db;
-    private LinearLayout listLayout;
+
+    private LinearLayout cartLayout;
+    private Spinner customerSpinner;
+    private Spinner productSpinner;
+
+    private EditText quantityField;
+    private EditText paidField;
+
+    private TextView priceView;
+    private TextView stockView;
+    private TextView totalView;
+    private TextView cartCountView;
+
+    private ArrayList<Long> customerIds = new ArrayList<>();
+    private ArrayList<Long> productIds = new ArrayList<>();
+    private ArrayList<String> productNames = new ArrayList<>();
+    private ArrayList<Long> productPrices = new ArrayList<>();
+    private ArrayList<Long> productBuys = new ArrayList<>();
+    private ArrayList<Integer> productStocks = new ArrayList<>();
+
+    private ArrayList<CartLine> cart = new ArrayList<>();
+
+    private long total = 0;
+
+    private final int GREEN = Color.rgb(7, 91, 67);
+    private final int DARK = Color.rgb(35, 48, 43);
+    private final int BACKGROUND = Color.rgb(245, 247, 246);
+    private final int GRAY = Color.rgb(110, 120, 115);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -20,270 +55,243 @@ public class PaymentActivity extends Activity {
         db = new Database(this);
 
         showScreen();
-        loadOrders();
+        loadCustomers();
+        loadProducts();
+        updateCart();
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
+    private int dp(float value) {
+        return (int) (value * getResources()
+                .getDisplayMetrics().density + 0.5f);
+    }
 
-        if (listLayout != null) {
-            loadOrders();
+    private GradientDrawable shape(int color, int radius) {
+
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadius(dp(radius));
+
+        return drawable;
+    }
+
+    private TextView text(
+            String value,
+            int size,
+            int color,
+            boolean bold) {
+
+        TextView view = new TextView(this);
+
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        view.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        view.setTextDirection(View.TEXT_DIRECTION_RTL);
+
+        if (bold) {
+            view.setTypeface(null, Typeface.BOLD);
         }
+
+        return view;
+    }
+
+    private void styleButton(Button button, int color) {
+
+        button.setAllCaps(false);
+        button.setTextColor(Color.WHITE);
+        button.setTextSize(14);
+        button.setTypeface(null, Typeface.BOLD);
+        button.setBackground(shape(color, 12));
+        button.setPadding(dp(12), dp(10), dp(12), dp(10));
+    }
+
+    private LinearLayout card() {
+
+        LinearLayout layout = new LinearLayout(this);
+
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(dp(15), dp(15), dp(15), dp(15));
+        layout.setBackground(shape(Color.WHITE, 16));
+        layout.setElevation(dp(2));
+        layout.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+
+        LinearLayout.LayoutParams params =
+                new LinearLayout.LayoutParams(
+                        -1,
+                        -2
+                );
+
+        params.setMargins(0, 0, 0, dp(14));
+
+        layout.setLayoutParams(params);
+
+        return layout;
+    }
+
+    private void addLabel(LinearLayout parent, String value) {
+
+        TextView label = text(value, 14, DARK, true);
+
+        LinearLayout.LayoutParams params =
+                new LinearLayout.LayoutParams(-1, -2);
+
+        params.setMargins(0, dp(8), 0, dp(6));
+
+        parent.addView(label, params);
     }
 
     private void showScreen() {
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(16, 16, 16, 16);
-        root.setBackgroundColor(Color.rgb(246, 248, 247));
-
-        TextView title = new TextView(this);
-        title.setText("دریافت پرداخت‌ها");
-        title.setTextSize(24);
-        title.setTextColor(Color.rgb(7, 91, 67));
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(5, 15, 5, 20);
-
-        root.addView(title);
-
-        TextView subtitle = new TextView(this);
-        subtitle.setText("سفارش‌های دارای مانده بدهی");
-        subtitle.setTextSize(16);
-        subtitle.setPadding(5, 5, 5, 15);
-
-        root.addView(subtitle);
-
         ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(BACKGROUND);
 
-        listLayout = new LinearLayout(this);
-        listLayout.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout root = new LinearLayout(this);
+                root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(16), dp(16), dp(16), dp(24));
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
 
-        scroll.addView(listLayout);
-        root.addView(scroll);
+        scroll.addView(root);
 
-        setContentView(root);
-    }
+        // سربرگ
 
-    private void loadOrders() {
+        LinearLayout header = card();
+        header.setBackground(shape(GREEN, 18));
 
-        listLayout.removeAllViews();
-
-        Cursor cursor = db.orders();
-
-        long totalDebt = 0;
-        int debtCount = 0;
-
-        try {
-
-            while (cursor.moveToNext()) {
-
-                long orderId = cursor.getLong(
-                    cursor.getColumnIndexOrThrow("id")
-                );
-
-                long total = cursor.getLong(
-                    cursor.getColumnIndexOrThrow("total")
-                );
-
-                long paid = cursor.getLong(
-                    cursor.getColumnIndexOrThrow("paid")
-                );
-
-                String customer = cursor.getString(
-                    cursor.getColumnIndexOrThrow("customer_name")
-                );
-
-                if (customer == null || customer.isEmpty()) {
-                    customer = "مشتری متفرقه";
-                }
-
-                long remaining = total - paid;
-
-                if (remaining <= 0) {
-                    continue;
-                }
-
-                totalDebt += remaining;
-                debtCount++;
-
-                addOrderCard(
-                    orderId,
-                    customer,
-                    total,
-                    paid,
-                    remaining
-                );
-            }
-
-        } finally {
-            cursor.close();
-        }
-
-        TextView summary = new TextView(this);
-
-        summary.setText(
-            "تعداد سفارش‌های بدهکار: " + debtCount +
-            "\nمجموع بدهی: " + totalDebt + " ریال"
+        TextView title = text(
+                "ثبت سفارش جدید",
+                23,
+                Color.WHITE,
+                true
         );
 
-        summary.setTextSize(17);
-        summary.setTextColor(Color.rgb(7, 91, 67));
-        summary.setPadding(10, 15, 10, 20);
+        title.setGravity(Gravity.CENTER);
+        header.addView(title);
 
-        listLayout.addView(summary);
-
-        if (debtCount == 0) {
-
-            TextView empty = new TextView(this);
-            empty.setText("هیچ سفارش بدهکاری وجود ندارد.");
-            empty.setTextSize(16);
-            empty.setGravity(Gravity.CENTER);
-            empty.setPadding(10, 30, 10, 30);
-
-            listLayout.addView(empty);
-        }
-    }
-
-    private void addOrderCard(
-            long orderId,
-            String customer,
-            long total,
-            long paid,
-            long remaining) {
-
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(15, 15, 15, 15);
-        card.setBackgroundColor(Color.WHITE);
-
-        LinearLayout.LayoutParams params =
-            new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            );
-
-        params.setMargins(0, 5, 0, 12);
-
-        TextView details = new TextView(this);
-
-        details.setText(
-            "شماره سفارش: " + orderId +
-            "\nمشتری: " + customer +
-            "\nمبلغ کل: " + total + " ریال" +
-            "\nپرداخت‌شده: " + paid + " ریال" +
-            "\nمانده بدهی: " + remaining + " ریال"
+        TextView subtitle = text(
+                "مدیریت سفارش و فروشگاه",
+                13,
+                Color.rgb(220, 240, 230),
+                false
         );
 
-        details.setTextSize(15);
-        details.setTextColor(Color.DKGRAY);
+        subtitle.setGravity(Gravity.CENTER);
+        header.addView(subtitle);
 
-        card.addView(details);
+        root.addView(header);
 
-        Button paymentButton = new Button(this);
-        paymentButton.setText("ثبت پرداخت جدید");
-        paymentButton.setAllCaps(false);
+        // انتخاب مشتری
 
-        paymentButton.setOnClickListener(v ->
-            showPaymentDialog(orderId, remaining)
+        LinearLayout customerCard = card();
+
+        customerCard.addView(
+                text("اطلاعات مشتری", 18, GREEN, true)
         );
 
-        card.addView(paymentButton);
+        addLabel(customerCard, "انتخاب مشتری");
 
-        listLayout.addView(card, params);
-    }
+        customerSpinner = new Spinner(this);
+        customerSpinner.setMinimumHeight(dp(48));
 
-    private void showPaymentDialog(
-            long orderId,
-            long remaining) {
+        customerCard.addView(customerSpinner);
+        root.addView(customerCard);
 
-        showValidatedPaymentDialog(orderId, remaining);
-    }
+        // انتخاب کالا
 
-    private void showValidatedPaymentDialog(
-            long orderId,
-            long remaining) {
+        LinearLayout productCard = card();
 
-        EditText amountField = new EditText(this);
-
-        amountField.setHint("مبلغ دریافتی به ریال");
-        amountField.setInputType(
-            android.text.InputType.TYPE_CLASS_NUMBER
+        productCard.addView(
+                text("انتخاب محصول", 18, GREEN, true)
         );
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
-            .setTitle("ثبت پرداخت سفارش " + orderId)
-            .setMessage(
-                "مانده بدهی: " + remaining + " ریال"
-            )
-            .setView(amountField)
-            .setPositiveButton("ثبت", null)
-            .setNegativeButton("انصراف", null)
-            .create();
+        addLabel(productCard, "نام کالا");
 
-        dialog.setOnShowListener(d -> {
+        productSpinner = new Spinner(this);
+        productSpinner.setMinimumHeight(dp(48));
 
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setOnClickListener(v -> {
+        productCard.addView(productSpinner);
 
-                    String value = amountField
-                        .getText()
-                        .toString()
-                        .trim();
+        priceView = text(
+                "قیمت فروش: ۰ ریال",
+                15,
+                GREEN,
+                true
+        );
 
-                    if (value.isEmpty()) {
-                        amountField.setError("مبلغ را وارد کن");
-                        return;
-                    }
+        priceView.setPadding(0, dp(12), 0, dp(4));
+        productCard.addView(priceView);
 
-                    try {
+        stockView = text(
+                "موجودی: ۰ عدد",
+                14,
+                GRAY,
+                false
+        );
 
-                        long amount = Long.parseLong(value);
+        productCard.addView(stockView);
 
-                        if (amount <= 0 || amount > remaining) {
+        addLabel(productCard, "ت
+                    // مبلغ کل
 
-                            amountField.setError(
-                                "مبلغ باید بیشتر از صفر و حداکثر برابر بدهی باشد."
-                            );
+        LinearLayout totalCard = card();
 
-                            return;
-                        }
+        totalView = text(
+                "مبلغ کل سفارش: ۰ ریال",
+                19,
+                GREEN,
+                true
+        );
 
-                        boolean success = db.addPayment(
-                            orderId,
-                            amount
-                        );
+        totalView.setGravity(Gravity.CENTER);
+        totalView.setPadding(dp(8), dp(18), dp(8), dp(18));
 
-                        if (!success) {
+        totalCard.addView(totalView);
+        root.addView(totalCard);
 
-                            Toast.makeText(
-                                this,
-                                "ثبت پرداخت ناموفق بود.",
-                                Toast.LENGTH_SHORT
-                            ).show();
+        // مبلغ پرداختی
 
-                            return;
-                        }
+        LinearLayout paymentCard = card();
 
-                        Toast.makeText(
-                            this,
-                            "پرداخت با موفقیت ثبت شد.",
-                            Toast.LENGTH_SHORT
-                        ).show();
+        paymentCard.addView(
+                text("ثبت پرداخت", 18, GREEN, true)
+        );
 
-                        dialog.dismiss();
-                        loadOrders();
+        addLabel(paymentCard, "مبلغ پرداختی (ریال)");
 
-                    } catch (NumberFormatException e) {
+        paidField = new EditText(this);
+        paidField.setSingleLine(true);
+        paidField.setTextSize(15);
+        paidField.setHint("مبلغ دریافتی از مشتری");
 
-                        amountField.setError(
-                            "مبلغ معتبر وارد کن"
-                        );
-                    }
-                });
-        });
+        paidField.setInputType(
+                android.text.InputType.TYPE_CLASS_NUMBER
+        );
 
-        dialog.show();
+        paidField.setPadding(
+                dp(12), dp(10), dp(12), dp(10)
+        );
+
+        paidField.setBackground(shape(BACKGROUND, 12));
+
+        paymentCard.addView(paidField);
+
+        Button saveButton = new Button(this);
+
+        saveButton.setText("ثبت نهایی سفارش");
+        styleButton(saveButton, GREEN);
+
+        LinearLayout.LayoutParams saveParams =
+                new LinearLayout.LayoutParams(-1, -2);
+
+        saveParams.setMargins(0, dp(18), 0, dp(8));
+
+        paymentCard.addView(saveButton, saveParams);
+
+        root.addView(paymentCard);
+
+        saveButton.setOnClickListener(v -> saveOrder());
+
+        updateCart();
+
+        setContentView(scroll);
     }
-                    }
