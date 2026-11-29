@@ -796,3 +796,4 @@ final long finalPaid = paid;
                 Toast.LENGTH_SHORT
         ).show();
     }
+}
