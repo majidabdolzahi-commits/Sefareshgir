@@ -433,4 +433,4 @@ public class Database extends SQLiteOpenHelper {
             order.put("created_at", currentDate());
             order.put("subtotal", subtotal);
             order.put("discount", discount);
-            order.put("discount_type"
+            order.put("discount_type" ,discount);
